@@ -3,9 +3,9 @@ services:
     image: postgres:16-alpine
     container_name: postgres
     environment:
-      POSTGRES_DB: tododb
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}    
     ports:
       - "5432:5432"
     volumes:
@@ -17,8 +17,8 @@ services:
     container_name: todo-backend
     depends_on: 
       - postgres
-    environment: 
-      DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/tododb
+    env_file:
+      - .env    
     ports:
       - "8000:8000"
   

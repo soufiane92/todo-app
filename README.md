@@ -2,98 +2,97 @@
 
 ## Project Overview
 
-This project demonstrates the complete containerization and orchestration lifecycle of a simple web application using modern cloud-native technologies.
+This project demonstrates the complete evolution of a modern cloud-native application, from local development to container orchestration with Kubernetes.
 
 The application is composed of:
 
-- **Frontend**: React
-- **Backend**: FastAPI
-- **Database**: PostgreSQL
-- **Containerization**: Docker
-- **Local Orchestration**: Docker Compose
-- **Container Registry**: AWS ECR
-- **Kubernetes Platform**: Minikube
-- **Target Platform**: Amazon EKS
+- **Frontend:** React
+- **Backend:** FastAPI
+- **Database:** PostgreSQL
+- **Containerization:** Docker
+- **Local Orchestration:** Docker Compose
+- **Container Registry:** Amazon ECR
+- **Kubernetes Platform:** Minikube
+- **Target Platform:** Amazon EKS
 
-The goal of this project is to progressively move from a local application to a Kubernetes-ready architecture that can later be deployed on Amazon EKS.
+The objective of this project is to progressively learn and implement the technologies and concepts required to deploy production-grade containerized applications.
+
+---
+
+## Configuration Prerequisites
+
+> **Important**
+>
+> This repository uses placeholder values to avoid exposing environment-specific information.
+>
+> Before executing any command, replace all placeholders with values corresponding to your own environment.
+
+### Common Placeholders
+
+| Placeholder | Description |
+|------------|-------------|
+| `<EC2_PUBLIC_IP>` | Public IP address of your EC2 instance |
+| `<AWS_ACCOUNT_ID>` | AWS Account ID |
+| `<AWS_ECR_URL>` | ECR registry endpoint |
+| `<AWS_REGION>` | AWS region (e.g. eu-west-3) |
+| `<namespace>` | Optional ECR namespace/project |
+| `<repo-name>` | ECR repository name |
+| `<IMAGE_TAG>` | Docker image version |
+
+### Example
+
+Replace:
+
+```text
+<AWS_ECR_URL>/<namespace>/<repo-name>:<IMAGE_TAG>
+```
+
+with:
+
+```text
+123456789012.dkr.ecr.eu-west-3.amazonaws.com/todo-app/backend:v4
+```
+
+Replace:
+
+```text
+http://<EC2_PUBLIC_IP>:3000
+```
+
+with:
+
+```text
+http://15.236.xxx.xxx:3000
+```
 
 ---
 
 # Application Features
 
-The application implements a simple Todo management system.
+The application provides a simple Todo management API and user interface.
 
-Available features:
+Features:
 
-- List all tasks
-- Create a new task
-- Delete an existing task
+- Display all tasks
+- Create tasks
+- Delete tasks
 - Persist data in PostgreSQL
 
 ---
 
 # Technology Stack
 
-| Component | Technology |
-|------------|------------|
+| Layer | Technology |
+|---------|------------|
 | Frontend | React |
 | Backend | FastAPI |
 | Database | PostgreSQL |
 | ORM | SQLAlchemy |
 | Container Runtime | Docker |
-| Local Orchestration | Docker Compose |
-| Container Registry | AWS ECR |
-| Kubernetes Distribution | Minikube |
-| Target Kubernetes Platform | Amazon EKS |
-
----
-
-## Configuration Prerequisites
-
-Several examples in this repository use placeholder values to avoid exposing environment-specific information.
-
-Before running the application, replace all placeholders with values matching your own environment.
-
-Examples:
-
-| Placeholder | Description |
-|-------------|-------------|
-| `<EC2_PUBLIC_IP>` | Public IP address of your EC2 instance |
-| `<AWS_ACCOUNT_ID>` | AWS account identifier |
-| `<AWS_ECR_URL>` | ECR registry URL (e.g. `123456789012.dkr.ecr.eu-west-3.amazonaws.com`) |
-| `<namespace>` | Optional namespace or project path used in your ECR repositories |
-| `<repo-name>` | Name of the ECR repository |
-| `<IMAGE_TAG>` | Image version tag (e.g. `v1`, `v2`, `v3`) |
-
-Example:
-
-```text
-<AWS_ECR_URL>/<namespace>/<repo-name>:<IMAGE_TAG>
-```
-
-becomes:
-
-```text
-123456789012.dkr.ecr.eu-west-3.amazonaws.com/todo-app/backend:v3
-```
-
-Similarly:
-
-```text
-http://<EC2_PUBLIC_IP>:3000
-```
-
-becomes:
-
-```text
-http://15.236.xxx.xxx:3000
-```
-
-Failure to replace these placeholders will prevent container builds, image pulls, service access, or deployment execution.
-
-> **Note**
->
-> All AWS account identifiers, public IP addresses, repository names and URLs shown in this documentation are examples or placeholders. Replace them with values corresponding to your own AWS environment before executing any command.
+| Orchestration | Docker Compose |
+| Registry | Amazon ECR |
+| Kubernetes | Minikube |
+| Target Platform | Amazon EKS |
 
 ---
 
@@ -103,11 +102,13 @@ The application was initially developed and validated directly on an Ubuntu EC2 
 
 Components:
 
-- FastAPI running on port 8000
-- PostgreSQL running locally
-- React running on port 3000
+- React Frontend
+- FastAPI Backend
+- PostgreSQL Database
 
-## Local Architecture
+---
+
+## Architecture Overview (Local)
 
 ```text
 ┌─────────────┐
@@ -132,61 +133,53 @@ Components:
 
 # Phase 2 - Docker Containerization
 
-## Backend Container
+The application was then fully containerized using Docker.
 
-A dedicated Docker image was built for FastAPI.
+Each component runs inside its own container:
 
-Example build:
-
-```bash
-docker build -t todo-backend:v1 backend/
-```
-
-The backend connects to PostgreSQL through the `DATABASE_URL` environment variable.
-
----
-
-## Frontend Container
-
-A dedicated Docker image was built for the React application.
-
-Example build:
-
-```bash
-docker build -t todo-frontend:v1 frontend/
-```
-
----
-
-## PostgreSQL Container
-
-PostgreSQL was containerized using the official image:
-
-```bash
-postgres:16
-```
-
-A Docker volume is used to persist database data.
+- Frontend Container
+- Backend Container
+- PostgreSQL Container
 
 ---
 
 ## Docker Network
 
-A dedicated Docker bridge network was created:
+A dedicated Docker network enables communication between services.
+
+Example:
 
 ```bash
 docker network create todo-net
 ```
 
-This allows communication between:
+Docker automatically provides DNS resolution between containers.
+
+Example:
 
 ```text
-frontend
 backend
-postgres
+  └──> postgres
 ```
 
-using DNS resolution provided by Docker.
+---
+
+## Docker Volume
+
+PostgreSQL uses a Docker volume for persistent storage.
+
+Example:
+
+```yaml
+volumes:
+  - postgres_data:/var/lib/postgresql/data
+```
+
+Benefits:
+
+- Data survives container recreation
+- Stateful workloads become portable
+- Introduces concepts later reused with Kubernetes PVCs
 
 ---
 
@@ -194,13 +187,11 @@ using DNS resolution provided by Docker.
 
 ```text
 ┌──────────────────┐
-│ Todo Frontend    │
 │ React Container  │
 └────────┬─────────┘
          │
          ▼
 ┌──────────────────┐
-│ Todo Backend     │
 │ FastAPI Container│
 └────────┬─────────┘
          │
@@ -215,63 +206,13 @@ using DNS resolution provided by Docker.
 
 # Phase 3 - Docker Compose
 
-Once all containers were validated independently, orchestration was migrated to Docker Compose.
-
-## Objectives
-
-- Simplify deployment
-- Declarative infrastructure
-- Reproducible environment
-- Service discovery through Compose network
+Once all services worked independently, deployment moved to Docker Compose.
 
 ---
 
-## Docker Compose Components
-
-### Frontend
-
-- React
-- Port 3000
-
-### Backend
-
-- FastAPI
-- Port 8000
-
-### Database
-
-- PostgreSQL
-- Persistent Docker Volume
-
----
-
-## Startup
-
-Build:
-
-```bash
-docker compose build
-```
-
-Run:
-
-```bash
-docker compose up -d
-```
-
-Stop:
-
-```bash
-docker compose down
-```
-
----
-
-## Docker Compose Architecture
+## Architecture Overview (Docker Compose)
 
 ```text
-ARCHITECTURE OVERVIEW (DOCKER COMPOSE)
-
 ┌─────────────┐
 │   React     │
 │  Port 3000  │
@@ -292,44 +233,114 @@ ARCHITECTURE OVERVIEW (DOCKER COMPOSE)
 
 ---
 
-# Persistent Storage
+## Build
 
-A named volume is used to persist PostgreSQL data.
+```bash
+docker compose build
+```
+
+---
+
+## Run
+
+```bash
+docker compose up -d
+```
+
+---
+
+## Stop
+
+```bash
+docker compose down
+```
+
+---
+
+# Externalized Configuration
+
+As the project evolved, the database configuration was extracted from the application code.
+
+This aligns with the Twelve-Factor App principles.
+
+---
+
+## .env File
+
+```text
+DB_HOST=postgres
+DB_PORT=5432
+DB_NAME=tododb
+
+DB_USER=postgres
+DB_PASSWORD=postgres
+```
+
+---
+
+## Backend Environment Injection
 
 ```yaml
-volumes:
-  - postgres_data:/var/lib/postgresql/data
+backend:
+
+  env_file:
+    - .env
+```
+
+---
+
+## Dynamic Database URL Creation
+
+```python
+DB_HOST = os.getenv("DB_HOST")
+DB_PORT = os.getenv("DB_PORT")
+DB_NAME = os.getenv("DB_NAME")
+
+DB_USER = os.getenv("DB_USER")
+DB_PASSWORD = os.getenv("DB_PASSWORD")
+
+DATABASE_URL = (
+    f"postgresql+psycopg2://"
+    f"{DB_USER}:{DB_PASSWORD}"
+    f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+)
 ```
 
 Benefits:
 
-- Database survives container recreation
-- Decouples data from container lifecycle
-- Mimics future Kubernetes Persistent Volumes
+- Easier environment changes
+- Better portability
+- Easier migration to managed databases
+- Separation of configuration and code
 
 ---
 
-# Phase 4 - AWS ECR Integration
+# Phase 4 - Amazon ECR
 
-Container images were versioned and pushed to a private Amazon ECR repository.
+Container images are stored inside a private Amazon ECR registry.
 
-Examples:
+---
+
+## Backend Push
 
 ```bash
-docker tag todo-backend:v3 \
-<AWS_ECR_URL>/<namespace>/<repo-name>:<VERSION_NUMBER>
+docker tag todo-backend:v4 \
+<AWS_ECR_URL>/todo-app/backend:v4
 
 docker push \
-<AWS_ECR_URL>/<namespace>/<repo-name>:<VERSION_NUMBER>
+<AWS_ECR_URL>/todo-app/backend:v4
 ```
 
-Frontend:
+---
+
+## Frontend Push
 
 ```bash
-docker tag todo-frontend:v3 \
-<AWS_ECR_URL>/<namespace>/<repo-name>:<VERSION_NUMBER>
+docker tag todo-frontend:v4 \
+<AWS_ECR_URL>/todo-app/frontend:v4
+
 docker push \
-<AWS_ECR_URL>/<namespace>/<repo-name>:<VERSION_NUMBER>
+<AWS_ECR_URL>/todo-app/frontend:v4
 ```
 
 ---
@@ -338,9 +349,9 @@ docker push \
 
 A local Kubernetes cluster was deployed using Minikube.
 
-## Cluster Installation
+---
 
-Start cluster:
+## Cluster Creation
 
 ```bash
 minikube start --driver=docker
@@ -356,82 +367,23 @@ kubectl get nodes
 
 # Kubernetes Resources
 
-## PostgreSQL
-
-Resources deployed:
-
-- PersistentVolumeClaim
-- Deployment
-- Service (ClusterIP)
+The application was progressively migrated to Kubernetes using several core resources.
 
 ---
 
-## Backend
+## PersistentVolumeClaim
 
-Resources deployed:
+Used for PostgreSQL persistence.
 
-- Deployment
-- Service (NodePort)
-
----
-
-## Frontend
-
-Resources deployed:
-
-- Deployment
-- Service (NodePort)
-
----
-
-# Kubernetes Architecture
-
-```text
-ARCHITECTURE OVERVIEW (MINIKUBE)
-
-Navigateur
-    │
-    ▼
-Machine EC2
-    │
-    ▼                        (Port forwarding)
---------------------------------------
-NodePort
-    │
-    ▼
-Frontend Service (NodePort 30080)
-    │
-    ▼
-Frontend Pod (Container port 3000)
-    │
-    ▼
-Backend Service (NodePort 30081)        MINIKUBE CLUSTER
-    │
-    ▼
-Backend Pod (Container port 8000)
-    │
-    ▼
-PostgreSQL Service (ClusterIP)
-    │
-    ▼
-PostgreSQL Pod
-----------------------------------------
+```yaml
+kind: PersistentVolumeClaim
 ```
 
 ---
 
-# Kubernetes Objects Introduced
-
 ## Deployment
 
-Responsible for:
-
-- Pod creation
-- Pod replacement
-- Scaling
-- Rolling updates
-
-Example:
+Used to manage Pods and application lifecycle.
 
 ```yaml
 kind: Deployment
@@ -441,13 +393,7 @@ kind: Deployment
 
 ## Service
 
-Provides:
-
-- Stable endpoint
-- Internal DNS
-- Load balancing between pods
-
-Example:
+Provides stable networking and DNS-based communication.
 
 ```yaml
 kind: Service
@@ -455,104 +401,315 @@ kind: Service
 
 ---
 
-## PersistentVolumeClaim
+## ConfigMap
 
-Provides:
-
-- Persistent storage
-- Data durability
-- Storage abstraction
+Stores non-sensitive configuration.
 
 Example:
 
 ```yaml
-kind: PersistentVolumeClaim
+apiVersion: v1
+kind: ConfigMap
+
+metadata:
+  name: todo-config
+
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: tododb
+```
+
+Typical use cases:
+
+- URLs
+- Hostnames
+- Ports
+- Feature flags
+- Environment settings
+
+---
+
+## Secret
+
+Stores sensitive configuration.
+
+Example:
+
+```yaml
+apiVersion: v1
+kind: Secret
+
+metadata:
+  name: postgres-secret
+
+type: Opaque
+
+stringData:
+  DB_USER: postgres
+  DB_PASSWORD: postgres
+```
+
+Typical use cases:
+
+- Database credentials
+- API tokens
+- Passwords
+- Certificates
+
+---
+
+## Image Pull Secret
+
+Required to pull images from private Amazon ECR repositories.
+
+```yaml
+imagePullSecrets:
+  - name: ecr-secret
+```
+
+Creation:
+
+```bash
+kubectl create secret docker-registry ecr-secret \
+  --docker-server=<AWS_ECR_URL> \
+  --docker-username=AWS \
+  --docker-password=$(aws ecr get-login-password --region <AWS_REGION>)
 ```
 
 ---
 
-# Service Discovery
+# Kubernetes Service Discovery
 
-Docker Compose:
+Containers no longer communicate through fixed IP addresses.
+
+Instead, Services provide stable DNS names.
+
+Example:
 
 ```text
-backend
-    ↓
 postgres
 ```
 
-Kubernetes:
-
-```text
-backend Service
-    ↓
-postgres Service
-```
-
-The backend accesses PostgreSQL using:
+Backend can connect using:
 
 ```text
 postgres:5432
 ```
 
-which is resolved automatically by Kubernetes DNS.
+regardless of PostgreSQL Pod recreation.
 
 ---
 
-# Deployment Validation
+# Architecture Overview (Minikube)
 
-Frontend:
+```text
+             ┌───────────────┐
+             │   ConfigMap   │
+             └──────┬────────┘
+                    │
 
-```bash
-kubectl get pods
-```
+             ┌──────▼────────┐
+             │    Secret     │
+             └──────┬────────┘
+                    │
 
-Backend API:
+             -------------------------
+             |     MINIKUBE CLUSTER  |
+             -------------------------
 
-```bash
-curl http://$(minikube ip):30081/todos
-```
+                    │
+                    ▼
 
-Frontend Application:
+            ┌───────────────┐
+            │   Frontend    │
+            │     Pod       │
+            └──────┬────────┘
+                   │
 
-```bash
-curl http://$(minikube ip):30080
+                   ▼
+
+            ┌───────────────┐
+            │   Backend     │
+            │     Pod       │
+            └──────┬────────┘
+                   │
+
+                   ▼
+
+            ┌───────────────┐
+            │ PostgreSQL    │
+            │     Pod       │
+            └──────┬────────┘
+                   │
+
+                   ▼
+
+            ┌───────────────┐
+            │      PVC      │
+            └───────────────┘
 ```
 
 ---
 
-# Lessons Learned
+# Debugging Commands
 
-This project allowed experimentation with:
+## Display Resources
 
-- Docker image creation
-- Docker networking
-- Docker volumes
-- Docker Compose orchestration
-- Private container registries (ECR)
-- Kubernetes Deployments
-- Kubernetes Services
-- Kubernetes Persistent Storage
-- Rolling deployments
-- Service discovery
-- Pod-to-Pod communication
+```bash
+kubectl get all
+```
+
+---
+
+## Logs
+
+```bash
+kubectl logs deployment/todo-backend-deployment
+```
+
+```bash
+kubectl logs deployment/todo-frontend-deployment
+```
+
+---
+
+## Describe Resources
+
+```bash
+kubectl describe pod <pod-name>
+```
+
+---
+
+## Verify Services
+
+```bash
+kubectl get svc
+```
+
+---
+
+## Verify Configuration
+
+```bash
+kubectl get configmap
+kubectl describe configmap todo-config
+```
+
+---
+
+## Verify Secrets
+
+```bash
+kubectl get secret
+kubectl describe secret postgres-secret
+```
+
+---
+
+# Kubernetes Concepts Learned
+
+Throughout this project, the following Kubernetes concepts were successfully implemented:
+
+✅ Pod
+
+✅ Deployment
+
+✅ ReplicaSet
+
+✅ Service
+
+✅ NodePort
+
+✅ PersistentVolumeClaim
+
+✅ ConfigMap
+
+✅ Secret
+
+✅ ImagePullSecrets
+
+✅ Service Discovery
+
+✅ Rolling Updates
+
+✅ ECR Integration
+
+✅ Application Debugging
+
+---
+
+# Current Architecture Status
+
+```text
+Frontend Pod
+       │
+       ▼
+
+Backend Pod
+       │
+       ▼
+
+PostgreSQL Pod
+```
+
+with:
+
+```text
+ConfigMap
+     ↓
+Configuration
+
+Secret
+     ↓
+Credentials
+
+PVC
+     ↓
+Persistence
+```
 
 ---
 
 # Next Steps
 
-The next phase of the project will focus on deployment to Amazon EKS.
+The following Kubernetes topics will be implemented next:
 
-Planned enhancements:
+## Ingress
 
-- Amazon EKS cluster creation
+Replace direct access through ports:
+
+```text
+:3000
+:8000
+```
+
+with:
+
+```text
+/
+  → Frontend
+
+/api
+  → Backend
+```
+
+---
+
+## EKS Migration
+
+After Ingress validation, the application will be deployed to Amazon EKS.
+
+Future additions:
+
+- Amazon EKS
 - AWS Load Balancer Controller
-- Kubernetes Ingress
-- SSL/TLS certificates
-- Migration from PostgreSQL container to Amazon RDS
-- Secrets management
-- CI/CD pipeline with GitHub Actions
-- Automated deployments to EKS
+- Application Load Balancer (ALB)
+- Amazon RDS
+- TLS/HTTPS
+- GitHub Actions CI/CD
+- Automated Deployments
 
 ---
 
@@ -568,7 +725,7 @@ Docker
 Docker Compose
         │
         ▼
-AWS ECR
+Amazon ECR
         │
         ▼
 Minikube
