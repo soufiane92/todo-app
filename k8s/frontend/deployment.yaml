@@ -20,9 +20,9 @@ spec:
         - name: ecr-secret
       containers:
         - name: todo-frontend
-          image: 277659481901.dkr.ecr.eu-west-3.amazonaws.com/todo-app/frontend:v4
+          image: <AWS_ECR_URL>/<namespace>/<repo-name>:<IMAGE_TAG>
           ports:
             - containerPort: 3000
           env:
             - name: REACT_APP_API_URL
-              value: http://15.236.3.143:8000
+              value: http://<EC2_PUBLIC_IP>:8000

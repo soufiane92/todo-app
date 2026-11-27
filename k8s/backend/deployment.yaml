@@ -20,7 +20,7 @@ spec:
         - name: ecr-secret
       containers:
         - name: todo-backend
-          image: 277659481901.dkr.ecr.eu-west-3.amazonaws.com/todo-app/backend:v4
+          image: <AWS_ECR_URL>/<namespace>/<repo-name>:<IMAGE_TAG>
           ports:
             - containerPort: 8000
           env:
