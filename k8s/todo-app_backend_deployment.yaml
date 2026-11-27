@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: todo-backend-deployment
+
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-backend
+
+  template:
+    metadata:
+      labels:
+        app: todo-backend
+    
+    spec:
+      imagePullSecrets:
+        - name: ecr-secret
+      containers:
+        - name: todo-backend
+          image: <AWS_ECR_URL>/<namespace>/<repo-name>:<IMAGE_TAG>
+          ports:
+            - containerPort: 8000
+          env:
+            - name: DATABASE_URL
+              value: postgresql+psycopg2://postgres:postgres@postgres:5432/tododb

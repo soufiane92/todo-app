@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: todo-frontend-deployment
+
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: todo-frontend
+
+  template:
+    metadata:
+      labels:
+        app: todo-frontend
+    
+    spec:
+      imagePullSecrets:
+        - name: ecr-secret
+      containers:
+        - name: todo-frontend
+          image: <AWS_ECR_URL>/<namespace>/<repo-name>:<IMAGE_TAG>
+          ports:
+            - containerPort: 3000
+          env:
+            - name: REACT_APP_API_URL
+              value: http://<EC2_PUBLIC_IP>:8000
