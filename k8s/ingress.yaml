@@ -18,7 +18,7 @@ spec:
             service:
               name: todo-frontend
               port:
-                number: 3000
+                number: 80
         - path: /api(/|$)(.*)
           pathType: ImplementationSpecific
           backend:

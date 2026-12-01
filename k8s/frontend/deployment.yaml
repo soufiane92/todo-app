@@ -20,6 +20,6 @@ spec:
         - name: ecr-secret
       containers:
         - name: todo-frontend
-          image: <AWS_ECR_URL>/<namespace>/<repo-name>:<IMAGE_TAG>
+          image: image: <AWS_ECR_URL>/<namespace>/<repo-name>:<IMAGE_TAG>
           ports:
-            - containerPort: 3000
+            - containerPort: 80

@@ -1,80 +1,59 @@
-# Todo Application - From Local Development to Kubernetes
+# Todo Application - From Docker to Kubernetes and EKS
 
 ## Project Overview
 
-This project demonstrates the complete evolution of a modern cloud-native application, from local development to container orchestration with Kubernetes.
+This project demonstrates the complete journey of a cloud-native application, from local development to Kubernetes orchestration.
 
 The application is composed of:
 
-- **Frontend:** React
-- **Backend:** FastAPI
-- **Database:** PostgreSQL
-- **Containerization:** Docker
-- **Local Orchestration:** Docker Compose
-- **Container Registry:** Amazon ECR
-- **Kubernetes Platform:** Minikube
-- **Target Platform:** Amazon EKS
+- Frontend: React
+- Backend: FastAPI
+- Database: PostgreSQL
+- Containerization: Docker
+- Local Orchestration: Docker Compose
+- Reverse Proxy: Nginx
+- Container Registry: Amazon ECR
+- Kubernetes Platform: Minikube
+- Target Platform: Amazon EKS
 
-The objective of this project is to progressively learn and implement the technologies and concepts required to deploy production-grade containerized applications.
+The objective is to progressively learn and implement modern containerization, orchestration and cloud deployment practices.
 
 ---
 
-## Configuration Prerequisites
+# Configuration Prerequisites
 
 > **Important**
 >
-> This repository uses placeholder values to avoid exposing environment-specific information.
+> All IP addresses, AWS account IDs, repository names and URLs used in this documentation are placeholders.
 >
-> Before executing any command, replace all placeholders with values corresponding to your own environment.
+> Replace them with values matching your own environment before executing commands.
 
-### Common Placeholders
+## Common Placeholders
 
 | Placeholder | Description |
 |------------|-------------|
-| `<EC2_PUBLIC_IP>` | Public IP address of your EC2 instance |
+| `<EC2_PUBLIC_IP>` | Public IP of the EC2 instance |
 | `<AWS_ACCOUNT_ID>` | AWS Account ID |
-| `<AWS_ECR_URL>` | ECR registry endpoint |
-| `<AWS_REGION>` | AWS region (e.g. eu-west-3) |
-| `<namespace>` | Optional ECR namespace/project |
-| `<repo-name>` | ECR repository name |
+| `<AWS_ECR_URL>` | Amazon ECR Registry URL |
+| `<AWS_REGION>` | AWS Region |
 | `<IMAGE_TAG>` | Docker image version |
 
-### Example
-
-Replace:
+Example:
 
 ```text
-<AWS_ECR_URL>/<namespace>/<repo-name>:<IMAGE_TAG>
-```
-
-with:
-
-```text
-123456789012.dkr.ecr.eu-west-3.amazonaws.com/todo-app/backend:v4
-```
-
-Replace:
-
-```text
-http://<EC2_PUBLIC_IP>:3000
-```
-
-with:
-
-```text
-http://15.236.xxx.xxx:3000
+<AWS_ECR_URL>/todo-app/backend:<IMAGE_TAG>
 ```
 
 ---
 
 # Application Features
 
-The application provides a simple Todo management API and user interface.
+The application implements a simple Todo management system.
 
 Features:
 
-- Display all tasks
-- Create tasks
+- Display tasks
+- Create new tasks
 - Delete tasks
 - Persist data in PostgreSQL
 
@@ -85,6 +64,7 @@ Features:
 | Layer | Technology |
 |---------|------------|
 | Frontend | React |
+| Frontend Runtime | Nginx |
 | Backend | FastAPI |
 | Database | PostgreSQL |
 | ORM | SQLAlchemy |
@@ -98,17 +78,9 @@ Features:
 
 # Phase 1 - Local Development
 
-The application was initially developed and validated directly on an Ubuntu EC2 instance.
+The application was initially developed directly on an Ubuntu EC2 instance.
 
-Components:
-
-- React Frontend
-- FastAPI Backend
-- PostgreSQL Database
-
----
-
-## Architecture Overview (Local)
+## Architecture
 
 ```text
 ┌─────────────┐
@@ -133,57 +105,15 @@ Components:
 
 # Phase 2 - Docker Containerization
 
-The application was then fully containerized using Docker.
+Each application component was containerized independently.
 
-Each component runs inside its own container:
+Containers:
 
-- Frontend Container
-- Backend Container
-- PostgreSQL Container
+- Frontend
+- Backend
+- PostgreSQL
 
----
-
-## Docker Network
-
-A dedicated Docker network enables communication between services.
-
-Example:
-
-```bash
-docker network create todo-net
-```
-
-Docker automatically provides DNS resolution between containers.
-
-Example:
-
-```text
-backend
-  └──> postgres
-```
-
----
-
-## Docker Volume
-
-PostgreSQL uses a Docker volume for persistent storage.
-
-Example:
-
-```yaml
-volumes:
-  - postgres_data:/var/lib/postgresql/data
-```
-
-Benefits:
-
-- Data survives container recreation
-- Stateful workloads become portable
-- Introduces concepts later reused with Kubernetes PVCs
-
----
-
-## Containerized Architecture
+## Architecture
 
 ```text
 ┌──────────────────┐
@@ -204,13 +134,44 @@ Benefits:
 
 ---
 
-# Phase 3 - Docker Compose
+# Docker Networking
 
-Once all services worked independently, deployment moved to Docker Compose.
+Docker networking provides DNS resolution between containers.
+
+Examples:
+
+```text
+frontend
+backend
+postgres
+```
+
+Services communicate by container names rather than IP addresses.
 
 ---
 
-## Architecture Overview (Docker Compose)
+# Persistent Storage
+
+A Docker Volume was introduced for PostgreSQL.
+
+```yaml
+volumes:
+  postgres_data:
+```
+
+Benefits:
+
+- Persistent data
+- Container independence
+- Easier migration to Kubernetes PVCs
+
+---
+
+# Phase 3 - Docker Compose
+
+Once containers were validated individually, deployment moved to Docker Compose.
+
+## Architecture Overview
 
 ```text
                 ┌──────────────┐
@@ -222,8 +183,8 @@ Once all services worked independently, deployment moved to Docker Compose.
            ┌───────────┴───────────┐
            ▼                       ▼
 
-     Frontend (React)       Backend (FastAPI)
-        Port 3000             Port 8000
+     Frontend (Nginx)      Backend (FastAPI)
+         Port 80              Port 8000
                                       │
                                       ▼
 
@@ -233,27 +194,26 @@ Once all services worked independently, deployment moved to Docker Compose.
 
 ---
 
-## Reverse Proxy with Nginx
+# Reverse Proxy with Nginx
 
-As the frontend evolved, API calls were migrated from direct backend URLs to path-based routing.
+The application now exposes only a single public endpoint.
 
 Instead of:
 
 ```text
-Frontend → http://<EC2_PUBLIC_IP>:8000
+Frontend → :3000
+Backend  → :8000
 ```
 
-the application now relies on:
+External users access:
 
 ```text
-Frontend → /api
+http://<EC2_PUBLIC_IP>
 ```
 
-A dedicated Nginx container acts as a reverse proxy.
+Nginx routes requests internally.
 
----
-
-### Nginx Routing
+## Routing
 
 ```text
 /
@@ -267,38 +227,42 @@ Backend
 
 ---
 
-### Nginx Configuration
+# Frontend Production Deployment
 
-```nginx
-server {
+The frontend was migrated from the React development server to a production-ready deployment model.
 
-    listen 80;
+## Multi-Stage Build
 
-    location / {
+### Build Stage
 
-        proxy_pass http://frontend:3000;
-    }
-
-    location /api/ {
-
-        proxy_pass http://backend:8000/;
-    }
-}
+```text
+npm install
+npm run build
 ```
 
+Generates optimized assets.
+
+### Runtime Stage
+
+```text
+Nginx
+  ↓
+React Build
+```
+
+The final image serves static files only.
+
+## Benefits
+
+- Smaller image
+- Faster startup
+- Lower memory usage
+- No Node.js runtime in production
+- Production-ready deployment
+
 ---
 
-### Benefits
-
-- Single entry point
-- No backend URL exposed in frontend code
-- Easier migration to Kubernetes Ingress
-- Production-like architecture
-- Reduced CORS complexity
-
----
-
-### Fronted API Access
+# Frontend API Access
 
 The frontend no longer contains hardcoded backend URLs.
 
@@ -308,7 +272,7 @@ Example:
 const API_URL = "/api";
 ```
 
-Requests are routed through Nginx.
+Requests are routed through the reverse proxy.
 
 Example:
 
@@ -316,185 +280,71 @@ Example:
 fetch("/api/todos")
 ```
 
-Nginx forwards the request to:
-
-```text
-backend:8000/todos
-```
-
-This pattern mirrors the Kubernetes Ingress model used later in the project.
-
----
-
-## Build
-
-```bash
-docker compose build
-```
-
----
-
-## Run
-
-```bash
-docker compose up -d
-```
-
----
-
-## Stop
-
-```bash
-docker compose down
-```
-
 ---
 
 # Externalized Configuration
 
-As the project evolved, the database configuration was extracted from the application code.
+Application configuration was extracted from the source code.
 
-This aligns with the Twelve-Factor App principles.
-
----
-
-## .env File
-
-```text
-DB_HOST=postgres
-DB_PORT=5432
-DB_NAME=tododb
-
-DB_USER=postgres
-DB_PASSWORD=postgres
-```
-
----
-
-## Backend Environment Injection
-
-```yaml
-backend:
-
-  env_file:
-    - .env
-```
-
----
-
-## Dynamic Database URL Creation
+Example:
 
 ```python
-DB_HOST = os.getenv("DB_HOST")
-DB_PORT = os.getenv("DB_PORT")
-DB_NAME = os.getenv("DB_NAME")
+DB_HOST
+DB_PORT
+DB_NAME
 
-DB_USER = os.getenv("DB_USER")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-
-DATABASE_URL = (
-    f"postgresql+psycopg2://"
-    f"{DB_USER}:{DB_PASSWORD}"
-    f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-)
+DB_USER
+DB_PASSWORD
 ```
+
+The database URL is dynamically constructed from environment variables.
 
 Benefits:
 
-- Easier environment changes
-- Better portability
-- Easier migration to managed databases
-- Separation of configuration and code
+- Environment independence
+- Easier migration to cloud services
+- Improved maintainability
 
 ---
 
-# Phase 4 - Amazon ECR
+# Amazon ECR
 
-Container images are stored inside a private Amazon ECR registry.
+Application images are stored inside a private Amazon ECR registry.
 
----
-
-## Backend Push
+Examples:
 
 ```bash
-docker tag todo-backend:v4 \
-<AWS_ECR_URL>/todo-app/backend:v4
+docker push <AWS_ECR_URL>/todo-app/frontend:vX
 
-docker push \
-<AWS_ECR_URL>/todo-app/backend:v4
+docker push <AWS_ECR_URL>/todo-app/backend:vX
 ```
 
 ---
 
-## Frontend Push
-
-```bash
-docker tag todo-frontend:v4 \
-<AWS_ECR_URL>/todo-app/frontend:v4
-
-docker push \
-<AWS_ECR_URL>/todo-app/frontend:v4
-```
-
----
-
-# Phase 5 - Kubernetes with Minikube
+# Kubernetes with Minikube
 
 A local Kubernetes cluster was deployed using Minikube.
 
----
-
-## Cluster Creation
-
 ```bash
 minikube start --driver=docker
-```
-
-Verify:
-
-```bash
-kubectl get nodes
 ```
 
 ---
 
 # Kubernetes Resources
 
-The application was progressively migrated to Kubernetes using several core resources.
+The application uses:
+
+- Deployments
+- Services
+- ConfigMaps
+- Secrets
+- PersistentVolumeClaims
+- Ingress
 
 ---
 
-## PersistentVolumeClaim
-
-Used for PostgreSQL persistence.
-
-```yaml
-kind: PersistentVolumeClaim
-```
-
----
-
-## Deployment
-
-Used to manage Pods and application lifecycle.
-
-```yaml
-kind: Deployment
-```
-
----
-
-## Service
-
-Provides stable networking and DNS-based communication.
-
-```yaml
-kind: Service
-```
-
----
-
-## ConfigMap
+# ConfigMap
 
 Stores non-sensitive configuration.
 
@@ -513,17 +363,9 @@ data:
   DB_NAME: tododb
 ```
 
-Typical use cases:
-
-- URLs
-- Hostnames
-- Ports
-- Feature flags
-- Environment settings
-
 ---
 
-## Secret
+# Secret
 
 Stores sensitive configuration.
 
@@ -536,111 +378,119 @@ kind: Secret
 metadata:
   name: postgres-secret
 
-type: Opaque
-
 stringData:
   DB_USER: postgres
   DB_PASSWORD: postgres
 ```
 
-Typical use cases:
+---
 
-- Database credentials
-- API tokens
-- Passwords
-- Certificates
+# Service Discovery
+
+Kubernetes Services provide stable DNS records.
+
+Example:
+
+```text
+postgres:5432
+```
+
+The backend connects using:
+
+```text
+postgres
+```
+
+rather than Pod IPs.
 
 ---
 
-## Image Pull Secret
+# Image Pull Secrets
 
-Required to pull images from private Amazon ECR repositories.
+Private ECR repositories require imagePullSecrets.
+
+Example:
 
 ```yaml
 imagePullSecrets:
   - name: ecr-secret
 ```
 
-Creation:
+---
 
-```bash
-kubectl create secret docker-registry ecr-secret \
-  --docker-server=<AWS_ECR_URL> \
-  --docker-username=AWS \
-  --docker-password=$(aws ecr get-login-password --region <AWS_REGION>)
+# Kubernetes Ingress
+
+An NGINX Ingress Controller exposes the application using a single entry point.
+
+## Routing Strategy
+
+```text
+/
+  → Frontend
+
+/api
+  → Backend
+```
+
+Example:
+
+```javascript
+const API_URL = "/api";
 ```
 
 ---
 
-# Kubernetes Service Discovery
+## Path Rewriting
 
-Containers no longer communicate through fixed IP addresses.
-
-Instead, Services provide stable DNS names.
-
-Example:
+NGINX rewrites:
 
 ```text
-postgres
+/api/todos
 ```
 
-Backend can connect using:
+to:
 
 ```text
-postgres:5432
+/ todos
 ```
 
-regardless of PostgreSQL Pod recreation.
+before forwarding the request to FastAPI.
+
+This allows backend routes to remain unchanged.
 
 ---
 
 # Architecture Overview (Minikube)
 
 ```text
-             ┌───────────────┐
-             │   ConfigMap   │
-             └──────┬────────┘
-                    │
+                   Ingress
+                       │
+            ┌──────────┴──────────┐
+            ▼                     ▼
 
-             ┌──────▼────────┐
-             │    Secret     │
-             └──────┬────────┘
-                    │
+       Frontend Service     Backend Service
+              │                   │
 
-             -------------------------
-             |     MINIKUBE CLUSTER  |
-             -------------------------
+              ▼                   ▼
 
-                    │
-                    ▼
+      Frontend Pod        FastAPI Pod
+   (Nginx + React Build)
+                                  │
+                                  ▼
 
-            ┌───────────────┐
-            │   Frontend    │
-            │     Pod       │
-            └──────┬────────┘
-                   │
+                         PostgreSQL Service
+                                  │
+                                  ▼
 
-                   ▼
+                           PostgreSQL Pod
+                                  │
+                                  ▼
 
-            ┌───────────────┐
-            │   Backend     │
-            │     Pod       │
-            └──────┬────────┘
-                   │
+                                  PVC
 
-                   ▼
+      ConfigMap → Configuration
 
-            ┌───────────────┐
-            │ PostgreSQL    │
-            │     Pod       │
-            └──────┬────────┘
-                   │
-
-                   ▼
-
-            ┌───────────────┐
-            │      PVC      │
-            └───────────────┘
+      Secret → Credentials
 ```
 
 ---
@@ -653,49 +503,39 @@ regardless of PostgreSQL Pod recreation.
 kubectl get all
 ```
 
----
-
-## Logs
-
-```bash
-kubectl logs deployment/todo-backend-deployment
-```
-
-```bash
-kubectl logs deployment/todo-frontend-deployment
-```
-
----
-
 ## Describe Resources
 
 ```bash
 kubectl describe pod <pod-name>
 ```
 
----
+## Logs
 
-## Verify Services
+```bash
+kubectl logs <pod-name>
+```
+
+## Services
 
 ```bash
 kubectl get svc
 ```
 
----
-
-## Verify Configuration
+## Ingress
 
 ```bash
-kubectl get configmap
+kubectl get ingress
+```
+
+## ConfigMaps
+
+```bash
 kubectl describe configmap todo-config
 ```
 
----
-
-## Verify Secrets
+## Secrets
 
 ```bash
-kubectl get secret
 kubectl describe secret postgres-secret
 ```
 
@@ -703,148 +543,153 @@ kubectl describe secret postgres-secret
 
 # Kubernetes Concepts Learned
 
-Throughout this project, the following Kubernetes concepts were successfully implemented:
+✅ Pods
 
-✅ Pod
+✅ Deployments
 
-✅ Deployment
+✅ ReplicaSets
 
-✅ ReplicaSet
+✅ Services
 
-✅ Service
+✅ ClusterIP
 
 ✅ NodePort
 
-✅ PersistentVolumeClaim
+✅ PersistentVolumeClaims
 
-✅ ConfigMap
+✅ ConfigMaps
 
-✅ Secret
-
-✅ Reverse Proxy (Nginx)
-
-✅ Externalized Configuration
-
-✅ Environment Variables
-
-✅ Docker Service Discovery
+✅ Secrets
 
 ✅ ImagePullSecrets
 
 ✅ Service Discovery
 
+✅ NGINX Ingress Controller
+
+✅ Path Rewriting
+
+✅ Reverse Proxy Architecture
+
+✅ Multi-stage Docker Builds
+
+✅ Static Frontend Hosting with Nginx
+
+✅ Production-ready React Deployment
+
 ✅ Rolling Updates
 
 ✅ ECR Integration
 
-✅ Application Debugging
+✅ Kubernetes Troubleshooting
 
 ---
 
-# Current Architecture Status
-
-The application architecture progressively evolved toward cloud-native deployment patterns.
+# Architectural Evolution
 
 ## Initial Architecture
 
 ```text
 React
-  ↓
+ ↓
 FastAPI
-  ↓
+ ↓
 PostgreSQL
 ```
-
----
 
 ## Docker Architecture
 
 ```text
 React Container
-        ↓
+ ↓
 FastAPI Container
-        ↓
+ ↓
 PostgreSQL Container
 ```
-
----
 
 ## Docker Compose Architecture
 
 ```text
-                Nginx
-                  │
-          ┌───────┴───────┐
-          ▼               ▼
-
-     Frontend         Backend
-                           │
-                           ▼
-
-                     PostgreSQL
+Nginx
+ │
+ ├── Frontend
+ │
+ └── Backend
+      │
+      ▼
+ PostgreSQL
 ```
-
----
 
 ## Kubernetes Architecture
 
 ```text
 Ingress
-    │
-┌───┴───┐
-▼       ▼
+ │
 
-Frontend Service
-Backend Service
-        │
-        ▼
+ ├── Frontend Service
+ │      │
+ │      ▼
+ │  Frontend Pod
+ │
+ └── Backend Service
+         │
+         ▼
 
- PostgreSQL Service
+    Backend Pod
+         │
+         ▼
+
+     PostgreSQL
 ```
-
-```text
-Frontend Pod
-       │
-       ▼
-
-Backend Pod
-       │
-       ▼
-
-PostgreSQL Pod
-```
-
-with:
-
-```text
-ConfigMap
-     ↓
-Configuration
-
-Secret
-     ↓
-Credentials
-
-PVC
-     ↓
-Persistence
-```
-
-The Reverse Proxy implementation in Docker Compose intentionally mirrors the future Kubernetes Ingress architecture.
 
 ---
 
-## EKS Migration
+# Current Architecture Status
 
-After Ingress validation, the application will be deployed to Amazon EKS.
+```text
+Ingress
+    │
+ ┌──┴──┐
+ ▼     ▼
 
-Future additions:
+Frontend Pod
+(Nginx + React Build)
+
+Backend Pod
+(FastAPI)
+      │
+
+      ▼
+
+PostgreSQL Pod
+      │
+
+      ▼
+
+      PVC
+
+ConfigMap → Application Configuration
+
+Secret → Database Credentials
+```
+
+---
+
+# Next Steps
+
+## Amazon EKS
+
+The next phase will migrate the application from Minikube to Amazon EKS.
+
+Planned topics:
 
 - Amazon EKS
+- IAM Roles
+- VPC and Subnets
 - AWS Load Balancer Controller
 - Application Load Balancer (ALB)
 - Amazon RDS
-- TLS/HTTPS
+- TLS / HTTPS
 - GitHub Actions CI/CD
 - Automated Deployments
 
@@ -880,5 +725,17 @@ Secret
 Ingress
         │
         ▼
-Amazon EKS (Production Platform
+Production-ready Frontend
+        │
+        ▼
+Amazon EKS
+        │
+        ▼
+AWS ALB
+        │
+        ▼
+Amazon RDS
+        │
+        ▼
+GitHub Actions CI/CD
 ```

@@ -1,13 +1,22 @@
-FROM node:20-alpine
+# Build Stage
+FROM node:20-alpine as builder
 
 WORKDIR /app
 
 COPY package*.json .
 
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm install
 
 COPY . .
 
-EXPOSE 3000
+RUN npm run build
 
-CMD ["npm", "start"]
+
+# Runtime Stage
+FROM nginx:alpine
+
+COPY --from=builder /app/build /usr/share/nginx/html
+
+EXPOSE 80
+
+CMD ["nginx", "-g", "daemon off;"]
