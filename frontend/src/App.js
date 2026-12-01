@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 function App() {
   const [todos, setTodos] = useState([]);
   const [title, setTitle] = useState("");
-  const API_URL = "http://<EC2_PUBLIC_IP>:8000";
+  const API_URL = "/api";
 
   useEffect(() => {
     fetch(`${API_URL}/todos`)

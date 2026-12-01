@@ -213,23 +213,116 @@ Once all services worked independently, deployment moved to Docker Compose.
 ## Architecture Overview (Docker Compose)
 
 ```text
-┌─────────────┐
-│   React     │
-│  Port 3000  │
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│  FastAPI    │
-│  Port 8000  │
-└──────┬──────┘
-       │
-       ▼
-┌─────────────┐
-│ PostgreSQL  │
-│  Port 5432  │
-└─────────────┘
+                ┌──────────────┐
+                │    Nginx     │
+                │ Reverse Proxy│
+                │   Port 80    │
+                └──────┬───────┘
+                       │
+           ┌───────────┴───────────┐
+           ▼                       ▼
+
+     Frontend (React)       Backend (FastAPI)
+        Port 3000             Port 8000
+                                      │
+                                      ▼
+
+                             PostgreSQL
+                               Port 5432
 ```
+
+---
+
+## Reverse Proxy with Nginx
+
+As the frontend evolved, API calls were migrated from direct backend URLs to path-based routing.
+
+Instead of:
+
+```text
+Frontend → http://<EC2_PUBLIC_IP>:8000
+```
+
+the application now relies on:
+
+```text
+Frontend → /api
+```
+
+A dedicated Nginx container acts as a reverse proxy.
+
+---
+
+### Nginx Routing
+
+```text
+/
+  ↓
+Frontend
+
+/api
+  ↓
+Backend
+```
+
+---
+
+### Nginx Configuration
+
+```nginx
+server {
+
+    listen 80;
+
+    location / {
+
+        proxy_pass http://frontend:3000;
+    }
+
+    location /api/ {
+
+        proxy_pass http://backend:8000/;
+    }
+}
+```
+
+---
+
+### Benefits
+
+- Single entry point
+- No backend URL exposed in frontend code
+- Easier migration to Kubernetes Ingress
+- Production-like architecture
+- Reduced CORS complexity
+
+---
+
+### Fronted API Access
+
+The frontend no longer contains hardcoded backend URLs.
+
+Example:
+
+```javascript
+const API_URL = "/api";
+```
+
+Requests are routed through Nginx.
+
+Example:
+
+```javascript
+fetch("/api/todos")
+```
+
+Nginx forwards the request to:
+
+```text
+backend:8000/todos
+```
+
+This pattern mirrors the Kubernetes Ingress model used later in the project.
 
 ---
 
@@ -628,6 +721,14 @@ Throughout this project, the following Kubernetes concepts were successfully imp
 
 ✅ Secret
 
+✅ Reverse Proxy (Nginx)
+
+✅ Externalized Configuration
+
+✅ Environment Variables
+
+✅ Docker Service Discovery
+
 ✅ ImagePullSecrets
 
 ✅ Service Discovery
@@ -641,6 +742,65 @@ Throughout this project, the following Kubernetes concepts were successfully imp
 ---
 
 # Current Architecture Status
+
+The application architecture progressively evolved toward cloud-native deployment patterns.
+
+## Initial Architecture
+
+```text
+React
+  ↓
+FastAPI
+  ↓
+PostgreSQL
+```
+
+---
+
+## Docker Architecture
+
+```text
+React Container
+        ↓
+FastAPI Container
+        ↓
+PostgreSQL Container
+```
+
+---
+
+## Docker Compose Architecture
+
+```text
+                Nginx
+                  │
+          ┌───────┴───────┐
+          ▼               ▼
+
+     Frontend         Backend
+                           │
+                           ▼
+
+                     PostgreSQL
+```
+
+---
+
+## Kubernetes Architecture
+
+```text
+Ingress
+    │
+┌───┴───┐
+▼       ▼
+
+Frontend Service
+Backend Service
+        │
+        ▼
+
+ PostgreSQL Service
+```
 
 ```text
 Frontend Pod
@@ -670,30 +830,7 @@ PVC
 Persistence
 ```
 
----
-
-# Next Steps
-
-The following Kubernetes topics will be implemented next:
-
-## Ingress
-
-Replace direct access through ports:
-
-```text
-:3000
-:8000
-```
-
-with:
-
-```text
-/
-  → Frontend
-
-/api
-  → Backend
-```
+The Reverse Proxy implementation in Docker Compose intentionally mirrors the future Kubernetes Ingress architecture.
 
 ---
 
@@ -725,17 +862,23 @@ Docker
 Docker Compose
         │
         ▼
+Nginx Reverse Proxy
+        │
+        ▼
 Amazon ECR
         │
         ▼
 Minikube
         │
         ▼
-Kubernetes
+ConfigMap
         │
         ▼
-Amazon EKS
+Secret
         │
         ▼
-Production Platform
+Ingress
+        │
+        ▼
+Amazon EKS (Production Platform
 ```
