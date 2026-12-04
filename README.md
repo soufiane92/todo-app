@@ -321,7 +321,7 @@ docker push <AWS_ECR_URL>/todo-app/backend:vX
 
 ---
 
-# Kubernetes with Minikube
+# Phase 4 - Kubernetes with Minikube
 
 A local Kubernetes cluster was deployed using Minikube.
 
@@ -675,23 +675,279 @@ Secret → Database Credentials
 
 ---
 
-# Next Steps
+# Phase 4 - - Amazon Elastic Kubernetes Service (EKS)
 
-## Amazon EKS
+After validating the application on Minikube, the next step is deploying the workload on a managed Kubernetes platform.
 
-The next phase will migrate the application from Minikube to Amazon EKS.
+Amazon EKS provides a managed Kubernetes control plane while allowing users to focus on worker nodes and application deployment.
 
-Planned topics:
+---
 
-- Amazon EKS
-- IAM Roles
-- VPC and Subnets
-- AWS Load Balancer Controller
-- Application Load Balancer (ALB)
-- Amazon RDS
-- TLS / HTTPS
-- GitHub Actions CI/CD
-- Automated Deployments
+## EKS Objectives
+
+The migration to EKS introduces several AWS concepts that are not present in a local Kubernetes environment:
+
+- VPC design
+- Multi-AZ networking
+- Public and private subnets
+- Internet Gateway
+- NAT Gateway
+- Managed Node Groups
+- IAM integration
+- Load Balancers
+- Managed Kubernetes Control Plane
+
+---
+
+## EKS Network Architecture
+
+A dedicated VPC was created for the EKS environment.
+
+```text
+VPC
+10.0.0.0/16
+```
+
+The VPC is divided into multiple subnets across two Availability Zones.
+
+### Public Subnets
+
+```text
+10.0.1.0/24
+10.0.2.0/24
+```
+
+Used for:
+
+- Application Load Balancers
+- Internet-facing resources
+- NAT Gateway
+
+### Private Subnets
+
+```text
+10.0.11.0/24
+10.0.12.0/24
+```
+
+Used for:
+
+- EKS worker nodes
+- Application pods
+- Internal resources
+- Databases
+
+---
+
+## Internet Gateway
+
+An Internet Gateway is attached to the VPC.
+
+```text
+Internet
+    ↓
+Internet Gateway
+    ↓
+Public Subnets
+```
+
+This provides inbound and outbound Internet access for public resources.
+
+---
+
+## NAT Gateway
+
+Private resources require outbound Internet access while remaining inaccessible from the Internet.
+
+A NAT Gateway is deployed inside a public subnet.
+
+```text
+Private Subnets
+       ↓
+NAT Gateway
+       ↓
+Internet Gateway
+       ↓
+Internet
+```
+
+Typical use cases:
+
+- Pulling images from Amazon ECR
+- Accessing AWS APIs
+- Cluster bootstrap operations
+
+---
+
+## Route Tables
+
+### Public Route Table
+
+```text
+0.0.0.0/0 → Internet Gateway
+```
+
+Associated with:
+
+```text
+eks-public-a
+eks-public-b
+```
+
+### Private Route Table
+
+```text
+0.0.0.0/0 → NAT Gateway
+```
+
+Associated with:
+
+```text
+eks-private-a
+eks-private-b
+```
+
+---
+
+## Subnet Tagging
+
+EKS and the AWS Load Balancer Controller rely on subnet tags.
+
+### Public Subnets
+
+```text
+kubernetes.io/role/elb=1
+```
+
+### Private Subnets
+
+```text
+kubernetes.io/role/internal-elb=1
+```
+
+### Cluster Tag
+
+```text
+kubernetes.io/cluster/todo-eks=shared
+```
+
+Subnet tagging allows AWS services to automatically discover the appropriate networking resources.
+
+---
+
+## EKS Cluster
+
+A managed EKS Control Plane is deployed across multiple Availability Zones.
+
+AWS manages:
+
+- API Server
+- Scheduler
+- Controller Manager
+- etcd
+
+Users manage:
+
+- Worker Nodes
+- Applications
+- Kubernetes Resources
+
+---
+
+## IAM Roles
+
+Two different IAM roles are required.
+
+### Cluster Role
+
+Used by the EKS Control Plane.
+
+Policies:
+
+```text
+AmazonEKSClusterPolicy
+```
+
+### Node Group Role
+
+Used by worker nodes.
+
+Policies:
+
+```text
+AmazonEKSWorkerNodePolicy
+
+AmazonEC2ContainerRegistryReadOnly
+
+AmazonEKS_CNI_Policy
+```
+
+These permissions allow worker nodes to:
+
+- Join the cluster
+- Pull images from ECR
+- Manage Pod networking
+
+---
+
+## Managed Node Groups
+
+Worker nodes are deployed through EKS Managed Node Groups.
+
+Benefits:
+
+- Automatic provisioning
+- Automatic registration to Kubernetes
+- Integrated upgrades
+- Simplified lifecycle management
+
+---
+
+## EKS Architecture
+
+```text
+                           Internet
+                               │
+                               ▼
+
+                       Internet Gateway
+                               │
+
+                 ┌─────────────┴─────────────┐
+                 ▼                           ▼
+
+           Public Subnet A             Public Subnet B
+                 │                           │
+
+                 └─────────────┬─────────────┘
+                               │
+
+                          NAT Gateway
+                               │
+
+                 ┌─────────────┴─────────────┐
+                 ▼                           ▼
+
+          Private Subnet A            Private Subnet B
+                 │                           │
+
+                 ▼                           ▼
+
+              EKS Worker               EKS Worker
+                Node                     Node
+
+                 └─────────────┬─────────────┘
+                               ▼
+
+                       Kubernetes Pods
+
+                               ▲
+
+                               │
+
+                     EKS Control Plane
+                       (Managed by AWS)
+```
 
 ---
 
